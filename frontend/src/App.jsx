@@ -1,6 +1,5 @@
 import { useState } from "react";
 import "./App.css";
-
 const products = [
   { id: 1, name: "Elegant Floral Dress", price: 1499, category: "Women", image: "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?w=600" },
   { id: 2, name: "Classic Summer Outfit", price: 1299, category: "Women", image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=600" },
