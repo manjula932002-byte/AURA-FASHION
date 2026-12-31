@@ -25,4 +25,4 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./frontend/dist
-      - uses: actions/deploy-pages@v4s
+      - uses: actions/deploy-pages@v4
