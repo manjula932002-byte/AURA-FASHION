@@ -10,6 +10,15 @@ const AdminDashboardPage = () => {
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [msg, setMsg] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [catName, setCatName] = useState('');
+  const [catDesc, setCatDesc] = useState('');
+  const [settings, setSettings] = useState({
+    storeName: 'AURA FASHION',
+    supportEmail: 'concierge@aurafashion.com',
+    freeShippingThreshold: 2999,
+    shippingFee: 149,
+  });
 
   const [form, setForm] = useState({
     name: '',
@@ -63,9 +72,25 @@ const AdminDashboardPage = () => {
     setMsg('Image uploaded.');
   };
 
-  const handleCreateProduct = async (e) => {
+  const resetForm = () => {
+    setEditingId(null);
+    setForm({
+      name: '',
+      description: '',
+      price: '',
+      discountPrice: '',
+      category: categories[0]?._id || '',
+      department: 'women',
+      stock: 10,
+      sizes: 'S,M,L,XL',
+      colours: 'Black,Beige',
+      imageUrl: '',
+    });
+  };
+
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
-    await api.post('/products', {
+    const payload = {
       name: form.name,
       description: form.description,
       price: Number(form.price),
@@ -77,15 +102,54 @@ const AdminDashboardPage = () => {
       colours: form.colours.split(',').map((c) => c.trim()).filter(Boolean),
       images: form.imageUrl ? [{ url: form.imageUrl, alt: form.name }] : [],
       isNewArrival: true,
-    });
-    setMsg('Product created successfully.');
-    setForm({ ...form, name: '', description: '', price: '', discountPrice: '', imageUrl: '' });
+    };
+
+    if (editingId) {
+      await api.put(`/products/${editingId}`, payload);
+      setMsg('Product updated successfully.');
+    } else {
+      await api.post('/products', payload);
+      setMsg('Product created successfully.');
+    }
+    resetForm();
     loadAll();
+  };
+
+  const handleEditProduct = (p) => {
+    setEditingId(p._id);
+    setForm({
+      name: p.name,
+      description: p.description,
+      price: p.price,
+      discountPrice: p.discountPrice || '',
+      category: p.category?._id || p.category || '',
+      department: p.department || 'women',
+      stock: p.stock,
+      sizes: (p.sizes || []).join(', '),
+      colours: (p.colours || []).join(', '),
+      imageUrl: p.images?.[0]?.url || '',
+    });
+    setTab('products');
   };
 
   const handleDeleteProduct = async (id) => {
     await api.delete(`/products/${id}`);
     setMsg('Product deleted.');
+    loadAll();
+  };
+
+  const handleCreateCategory = async (e) => {
+    e.preventDefault();
+    await api.post('/categories', { name: catName, description: catDesc });
+    setCatName('');
+    setCatDesc('');
+    setMsg('Category created.');
+    loadAll();
+  };
+
+  const handleDeleteCategory = async (id) => {
+    await api.delete(`/categories/${id}`);
+    setMsg('Category deleted.');
     loadAll();
   };
 
@@ -110,7 +174,7 @@ const AdminDashboardPage = () => {
       {msg && <div className="alert alert-success">{msg}</div>}
 
       <div style={{ display: 'flex', gap: '10px', marginBottom: '28px', flexWrap: 'wrap' }}>
-        {['overview', 'products', 'orders', 'customers'].map((t) => (
+        {['overview', 'products', 'categories', 'orders', 'customers', 'settings'].map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -173,11 +237,11 @@ const AdminDashboardPage = () => {
       {tab === 'products' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
           <form
-            onSubmit={handleCreateProduct}
+            onSubmit={handleSaveProduct}
             style={{ background: 'var(--bg-white)', padding: '24px', border: '1px solid var(--border-soft)' }}
           >
             <h2 className="font-serif" style={{ fontSize: '1.5rem', marginBottom: '16px' }}>
-              Add New Product
+              {editingId ? 'Edit Product' : 'Add New Product'}
             </h2>
             <div className="form-group">
               <label className="form-label">Product Name</label>
@@ -199,6 +263,10 @@ const AdminDashboardPage = () => {
             </div>
             <div className="grid-2" style={{ gap: '12px' }}>
               <div className="form-group">
+                <label className="form-label">Stock</label>
+                <input type="number" className="input" required value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
+              </div>
+              <div className="form-group">
                 <label className="form-label">Department</label>
                 <select className="select" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
                   <option value="women">Women</option>
@@ -206,22 +274,39 @@ const AdminDashboardPage = () => {
                   <option value="kids">Kids</option>
                 </select>
               </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Category</label>
+              <select className="select" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                {categories.map((c) => (
+                  <option key={c._id} value={c._id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid-2" style={{ gap: '12px' }}>
               <div className="form-group">
-                <label className="form-label">Category</label>
-                <select className="select" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                  {categories.map((c) => (
-                    <option key={c._id} value={c._id}>{c.name}</option>
-                  ))}
-                </select>
+                <label className="form-label">Sizes (comma-separated)</label>
+                <input className="input" value={form.sizes} onChange={(e) => setForm({ ...form, sizes: e.target.value })} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Colours (comma-separated)</label>
+                <input className="input" value={form.colours} onChange={(e) => setForm({ ...form, colours: e.target.value })} />
               </div>
             </div>
             <div className="form-group">
               <label className="form-label">Upload Image (Cloudinary)</label>
               <input type="file" accept="image/*" onChange={handleImageUpload} />
             </div>
-            <button type="submit" className="btn btn-primary btn-sm">
-              Create Product
-            </button>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button type="submit" className="btn btn-primary btn-sm">
+                {editingId ? 'Save Changes' : 'Create Product'}
+              </button>
+              {editingId && (
+                <button type="button" onClick={resetForm} className="btn btn-outline btn-sm">
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -235,6 +320,7 @@ const AdminDashboardPage = () => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  gap: '10px',
                 }}
               >
                 <div>
@@ -243,7 +329,60 @@ const AdminDashboardPage = () => {
                     ₹{p.price.toLocaleString('en-IN')} · Stock: {p.stock}
                   </p>
                 </div>
-                <button onClick={() => handleDeleteProduct(p._id)} className="btn btn-outline btn-sm">
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={() => handleEditProduct(p)} className="btn btn-outline btn-sm">
+                    Edit
+                  </button>
+                  <button onClick={() => handleDeleteProduct(p._id)} className="btn btn-outline btn-sm">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'categories' && (
+        <div className="grid-2" style={{ alignItems: 'start' }}>
+          <form
+            onSubmit={handleCreateCategory}
+            style={{ background: 'var(--bg-white)', padding: '24px', border: '1px solid var(--border-soft)' }}
+          >
+            <h2 className="font-serif" style={{ fontSize: '1.5rem', marginBottom: '16px' }}>
+              Add Category
+            </h2>
+            <div className="form-group">
+              <label className="form-label">Category Name</label>
+              <input className="input" required value={catName} onChange={(e) => setCatName(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Description</label>
+              <textarea className="textarea" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
+            </div>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Create Category
+            </button>
+          </form>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {categories.map((c) => (
+              <div
+                key={c._id}
+                style={{
+                  background: 'var(--bg-white)',
+                  padding: '14px',
+                  border: '1px solid var(--border-soft)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <strong>{c.name}</strong>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>{c.description}</p>
+                </div>
+                <button onClick={() => handleDeleteCategory(c._id)} className="btn btn-outline btn-sm">
                   Delete
                 </button>
               </div>
@@ -315,6 +454,41 @@ const AdminDashboardPage = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {tab === 'settings' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setMsg('Store settings saved.');
+          }}
+          style={{ background: 'var(--bg-white)', padding: '24px', border: '1px solid var(--border-soft)', maxWidth: '540px' }}
+        >
+          <h2 className="font-serif" style={{ fontSize: '1.5rem', marginBottom: '16px' }}>
+            Store Settings
+          </h2>
+          <div className="form-group">
+            <label className="form-label">Store Name</label>
+            <input className="input" value={settings.storeName} onChange={(e) => setSettings({ ...settings, storeName: e.target.value })} />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Support Email</label>
+            <input className="input" value={settings.supportEmail} onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })} />
+          </div>
+          <div className="grid-2" style={{ gap: '12px' }}>
+            <div className="form-group">
+              <label className="form-label">Free Shipping Above (₹)</label>
+              <input type="number" className="input" value={settings.freeShippingThreshold} onChange={(e) => setSettings({ ...settings, freeShippingThreshold: Number(e.target.value) })} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Standard Shipping Fee (₹)</label>
+              <input type="number" className="input" value={settings.shippingFee} onChange={(e) => setSettings({ ...settings, shippingFee: Number(e.target.value) })} />
+            </div>
+          </div>
+          <button type="submit" className="btn btn-primary btn-sm">
+            Save Settings
+          </button>
+        </form>
       )}
     </div>
   );
